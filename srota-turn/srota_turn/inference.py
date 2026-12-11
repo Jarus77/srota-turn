@@ -139,16 +139,33 @@ def build_model(config: dict) -> TurnModel:
     return TurnModel(encoder, FusionConfig(**config["fusion"]))
 
 
+def _quantize_int8(model: TurnModel) -> TurnModel:
+    """Dynamic int8 quantization of every nn.Linear (weights int8, activations quantized per call)."""
+    import platform
+    import warnings
+
+    engines = torch.backends.quantized.supported_engines
+    preferred = "qnnpack" if platform.machine().lower() in ("arm64", "aarch64") else "fbgemm"
+    engine = preferred if preferred in engines else next((e for e in ("x86", "fbgemm", "qnnpack") if e in engines), None)
+    if engine is None:
+        raise RuntimeError(f"this PyTorch build has no int8 CPU engine (supported: {engines})")
+    torch.backends.quantized.engine = engine
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # torch.ao dynamic quantization is deprecated but still supported
+        return torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+
+
 class SrotaTurn:
     """Causal two-channel turn-taking model (end of turn + interruption vs backchannel per speaker)."""
 
     def __init__(self, model: TurnModel, config: dict, device: torch.device, amp: bool = True,
-                 batch_windows: int = DEFAULT_BATCH_WINDOWS) -> None:
+                 batch_windows: int = DEFAULT_BATCH_WINDOWS, quantize: str | None = None) -> None:
         self.model = model.eval()
         self.config = config
         self.device = device
         self.amp = amp
         self.batch_windows = max(1, int(batch_windows))
+        self.quantize = quantize
 
     @property
     def fps(self) -> float:
@@ -157,19 +174,28 @@ class SrotaTurn:
     @classmethod
     def from_pretrained(cls, repo_id_or_dir: str | Path, device: str | torch.device | None = None,
                         amp: bool = True, batch_windows: int = DEFAULT_BATCH_WINDOWS,
-                        revision: str | None = None) -> "SrotaTurn":
+                        revision: str | None = None, quantize: str | None = None) -> "SrotaTurn":
         """Load from a Hugging Face repo id or a local directory holding config.json + model.safetensors.
 
         device: default "cuda" if available, else "cpu". amp: bf16 autocast on CUDA (as in evaluation);
-        ignored on other devices, which run float32. batch_windows: windows per forward pass."""
+        ignored on other devices, which run float32. batch_windows: windows per forward pass.
+        quantize: None (float32) or "int8" (CPU only): int8 weights for every Linear layer, about twice as
+        fast on CPU, with slightly different scores (see the model card for its TurnBench numbers)."""
         from safetensors.torch import load_file
 
         config_path, weights_path = _resolve(repo_id_or_dir, revision)
         config = json.loads(config_path.read_text())
+        if quantize not in (None, "int8"):
+            raise ValueError(f"quantize must be None or 'int8', got {quantize!r}")
         dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        if quantize and dev.type != "cpu":
+            raise ValueError("quantize='int8' runs on CPU only")
         model = build_model(config)
         model.load_state_dict(load_file(str(weights_path)), strict=True)
-        return cls(model.to(dev), config, dev, amp=amp, batch_windows=batch_windows)
+        model = model.to(dev)
+        if quantize == "int8":
+            model = _quantize_int8(model.eval())
+        return cls(model, config, dev, amp=amp, batch_windows=batch_windows, quantize=quantize)
 
     def stream(self, sample_rate: int = SAMPLE_RATE, window_s: float = DEFAULT_WINDOW_S,
                context_s: float = DEFAULT_CONTEXT_S, resample_quality: str = "LQ") -> "SrotaTurnStream":
