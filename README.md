@@ -21,7 +21,7 @@ procedure, evaluation, limitations) is in [docs/TECHNICAL.md](docs/TECHNICAL.md)
 | `src/turnmodel/` | Causal encoder (Qwen3-ASR-0.6B audio tower made causal), two-channel fusion transformer, losses, data loader with augmentation, training loop, evaluation, TurnBench v2 harness, release export |
 | `configs/` | Training runs: `pilot` -> `stage1-v2` (the shipped model, step 15,000) -> `stage2` (tried, not shipped) |
 | `infra/` | One-shot EC2 jobs (prep, train, eval, TurnBench submission) driven by `infra/launch.sh` |
-| `srota-turn/` | The `srota_turn` inference package published with the weights: `predict` for recordings, `stream` for live calls |
+| `srota-turn/` | The `srota_turn` inference package (`pip install srota-turn`): `predict` for recordings, `stream` for live calls |
 | `tests/` | Unit and integration tests (`pytest`) |
 
 ## Reproducing the model

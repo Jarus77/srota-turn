@@ -6,7 +6,9 @@ build-backend = "setuptools.build_meta"
 name = "srota-turn"
 version = "0.2.0"
 description = "Srota-Turn: causal two-channel turn-taking model (end of turn, interruption vs backchannel) at 12.5 Hz"
+readme = "README.md"
 license = {text = "Apache-2.0"}
+authors = [{name = "Suraj Prasad"}]
 requires-python = ">=3.10"
 dependencies = [
     "torch>=2.3",
@@ -18,6 +20,10 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest"]
+
+[project.urls]
+Homepage = "https://huggingface.co/Suraj527/srota-turn"
+Source = "https://github.com/Jarus77/srota-turn"
 
 [tool.setuptools]
 packages = ["srota_turn"]
