@@ -1,0 +1,12 @@
+{
+  "run_name": "small-v02-1p7b",
+  "shard_dirs": ["/scratch/data/oto-141h", "/scratch/data/oto-280h", "/scratch/data/oto-task-20h", "/scratch/data/oto-task-v2", "/scratch/data/openyap"],
+  "manifest": "/scratch/data/split-v2.json",
+  "encoder": "Qwen/Qwen3-ASR-1.7B", "encoder_left_context_frames": 104,
+  "fusion": {"d_model": 512, "n_layers": 4, "n_heads": 8, "dropout": 0.1, "left_context_s": 20.0},
+  "losses": {"vap": 1.0, "eot": 1.0, "int": 1.0, "clip": 0.0},
+  "lr_encoder": 2e-5, "lr_head": 3e-4, "warmup_steps": 1000, "freeze_encoder_steps": 2000,
+  "max_steps": 24000, "global_batch": 64, "micro_batch": 16, "crop_s": 20.0,
+  "relabel_events": true, "noncontent_p": 0.2, "clip_ratio": 0.0, "agent_dropout_p": 0.3, "augment": true, "bf16": true, "grad_checkpointing": true,
+  "num_workers": 7, "val_every": 1000, "val_batches": 60, "ckpt_every": 500, "keep_ckpt_every": 2000
+}

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "srota-turn"
+version = "0.2.0"
+description = "Srota-Turn: causal two-channel turn-taking model (end of turn, interruption vs backchannel) at 12.5 Hz"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.3",
+    "numpy",
+    "soxr",
+    "safetensors",
+    "huggingface_hub",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["srota_turn"]

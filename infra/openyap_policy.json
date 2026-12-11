@@ -1,0 +1,10 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "OpenYapPickupRead", "Effect": "Allow", "Action": ["s3:GetObject"],
+     "Resource": "arn:aws:s3:::tadc-dataset-deliveries/<ACCOUNT_ID>/*"},
+    {"Sid": "OpenYapPickupList", "Effect": "Allow", "Action": ["s3:ListBucket"],
+     "Resource": "arn:aws:s3:::tadc-dataset-deliveries",
+     "Condition": {"StringLike": {"s3:prefix": ["<ACCOUNT_ID>/*", "<ACCOUNT_ID>"]}}}
+  ]
+}
