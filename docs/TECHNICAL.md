@@ -42,7 +42,7 @@ It is ~200M parameters (the ~186M audio encoder of Qwen3-ASR-0.6B, made causal, 
 
 | System | What it is | End of turn | Interruption vs backchannel |
 |---|---|---:|---:|
-| **Srota-Turn** (dev*) | this model, 200M, Apache-2.0 | **0.866** | **0.806** |
+| **Srota-Turn** (test) | this model, 200M, Apache-2.0 | **0.894** | **0.831** |
 | Voice Activity Projection | VAP, fine-tuned on oto conversation data | 0.822 | 0.801 |
 | ESPnet turn-taking (per channel) | ESPnet toolkit model, each channel scored separately | 0.815 | 0.705 |
 | Mimi endpointer | endpointer on Kyutai's Mimi codec | 0.801 | 0.678 |
@@ -54,11 +54,11 @@ It is ~200M parameters (the ~186M audio encoder of Qwen3-ASR-0.6B, made causal, 
 | Kyutai semantic VAD | Kyutai's semantic end-of-turn detector | 0.694 | 0.545 |
 | Smart Turn v3 | single-utterance end-of-turn classifier | 0.502 | 0.601 |
 
-\*Srota-Turn is scored on the **dev** split with the official scorer; our test-split entry is submitted and the score will replace this row when published. The baselines are the benchmark's **published test scores**. To check that dev and test are comparable, we re-ran two of the baselines on dev with the benchmark's own code: both came within 0.01 of their test scores (VAD + logistic 0.726 / 0.754 on dev vs 0.718 / 0.745 on test; Smart Turn v3 0.504 / 0.605 vs 0.502 / 0.601).
+All rows are the benchmark's **published test-split scores** (Srota-Turn's computed by the TurnBench team from our submission; on the dev split it scores 0.866 / 0.806). To check that dev and test are comparable, we re-ran two of the baselines on dev with the benchmark's own code: both came within 0.01 of their test scores (VAD + logistic 0.726 / 0.754 on dev vs 0.718 / 0.745 on test; Smart Turn v3 0.504 / 0.605 vs 0.502 / 0.601).
 
 In plain terms: 200 ms after a speaker goes quiet, Srota-Turn calls "finished vs just pausing" correctly about 79% of the time (balanced accuracy at the best-on-dev threshold), against about 66% for silence and overlap cues alone. Smart Turn v3 is built to judge one user utterance at a time rather than a two-speaker conversation, so this benchmark is outside what it was designed for.
 
-The leaderboard also lists external submissions; the two highest (0.89–0.90 end of turn, 0.85–0.87 interruption) are ensembles of several large encoders whose weights are not released.
+The leaderboard also lists external submissions. On end of turn Srota-Turn placed third of 15 at listing; the two above it (VAP-2, 0.903, and Kuroko-2, 0.899) do not release weights under an open licence. On interruption it placed fifth.
 
 ### Our held-out sets, and each training stage
 
@@ -84,7 +84,7 @@ Brackets: 95% conversation-level bootstrap intervals. Balanced accuracy on TurnB
 Install the package straight from this repository (it pulls `torch`, `numpy`, `soxr`, `safetensors` and `huggingface_hub`):
 
 ```bash
-GIT_LFS_SKIP_SMUDGE=1 pip install git+https://huggingface.co/Suraj527/srota-turn soundfile
+pip install srota-turn soundfile      # Pipecat plugin: pip install pipecat-srota-turn
 ```
 
 ```python
@@ -108,7 +108,8 @@ out.user_eot   # shortcut for out.eot[0]
 **In a voice agent:** read `user_eot` at the frame ~200 ms after the user stops speaking and start the reply when it crosses a threshold. On TurnBench dev the best balanced accuracy is at **0.31** for `eot` and **0.22** for `int`; good starting points, best re-tuned on a few of your own calls. While the agent is speaking, read `user_int` after the user starts talking: above the threshold, stop the agent; below it, treat the sound as a backchannel and keep going.
 
 - Outputs are causal: frame *k* uses only audio up to `out.times[k]`.
-- **Live use: stream.** `stream = model.stream()` per call, then `out = stream.push(user_chunk, agent_chunk)` as audio arrives (any chunk sizes; `sample_rate=` for non-16 kHz input). Each push returns the frames it completed, and `out.user_eot[-1]` is the latest reading. The stream caches the network's state, so a new frame costs one small step instead of re-running ~20 s of audio. On an Apple M1 CPU a step takes about 80 ms whether it covers 80 or 160 ms of audio, against 0.6–1.4 s to re-score a window. The scores are exactly `predict`'s on the same audio. `stream.peek(...)` scores audio without committing it, for the newest frames whose agent audio may still change.
+- **Live use: stream.** `stream = model.stream()` per call, then `out = stream.push(user_chunk, agent_chunk)` as audio arrives (any chunk sizes; `sample_rate=` for non-16 kHz input). Each push returns the frames it completed, and `out.user_eot[-1]` is the latest reading. The stream caches the network's state, so a new frame costs one small step instead of re-running ~20 s of audio. On an Apple M1 CPU (4 threads) a step takes about 65 ms whether it covers 80 or 160 ms of audio, against 0.6–1.4 s to re-score a window. The scores are exactly `predict`'s on the same audio. `stream.peek(...)` scores audio without committing it, for the newest frames whose agent audio may still change.
+- **Faster on CPU: int8.** `SrotaTurn.from_pretrained(..., quantize="int8")` stores every linear layer's weights in 8 bits: a streaming step drops to about 30–40 ms on the same M1. TurnBench v2 dev is unchanged within noise (end of turn AUC 0.866 at +200 ms, same as float; interruption 0.804 vs 0.806; per-frame scores move by 0.011 on average).
 - `predict` processes whole recordings in overlapping 20 s windows; bf16 autocast is used on CUDA (that is how the benchmark numbers were produced); CPU runs in float32.
 - Only the user's side recorded? Pass `None` as the second channel and the agent side is treated as silence. (Both speakers mixed into one channel is not supported.)
 
